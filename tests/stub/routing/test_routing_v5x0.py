@@ -2600,6 +2600,30 @@ class RoutingV5x0(RoutingBase):
         self._routingServer1.done()
         self._readServer1.done()
 
+    def test_should_keep_configured_routing_address_for_members_on_other_hosts(
+        self
+    ):
+        member_host = "localhost"
+        if self._routingServer1.host == member_host:
+            member_host = "127.0.0.1"
+        vars_ = self.get_vars()
+        vars_["#MEMBERHOST#"] = member_host
+        driver = Driver(self._backend, self._uri_with_context, self._auth,
+                        user_agent=self._userAgent)
+        self.start_server(self._routingServer1,
+                          "router_adb_members_on_another_host.script", vars_)
+        self.start_server(self._readServer1,
+                          "reader_with_explicit_hello.script")
+
+        session = driver.session("r", database=self.adb)
+        result = session.run("RETURN 1 as n")
+        list(result)
+        session.close()
+        driver.close()
+
+        self._routingServer1.done()
+        self._readServer1.done()
+
     def test_should_fail_when_driver_closed_using_session_run(self):
         # TODO remove this block once fixed
         if get_driver_name() in ["dotnet", "javascript"]:
