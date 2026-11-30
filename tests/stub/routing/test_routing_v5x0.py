@@ -4,6 +4,7 @@ from collections import defaultdict
 import nutkit.protocol as types
 from nutkit.frontend import Driver
 from tests.shared import (
+    dns_resolve_single,
     driver_feature,
     get_dns_resolved_server_address,
     get_driver_name,
@@ -2603,9 +2604,10 @@ class RoutingV5x0(RoutingBase):
     def test_should_keep_configured_routing_address_for_members_on_other_hosts(
         self
     ):
-        member_host = "localhost"
-        if self._routingServer1.host == member_host:
-            member_host = "127.0.0.1"
+        member_host = dns_resolve_single(self._routingServer1.host)
+        if member_host == self._routingServer1.host:
+            self.skipTest("the stub host must be a name that resolves to "
+                          "a different address")
         vars_ = self.get_vars()
         vars_["#MEMBERHOST#"] = member_host
         driver = Driver(self._backend, self._uri_with_context, self._auth,
