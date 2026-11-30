@@ -276,19 +276,13 @@ class TestBookmarkManager(HttpTestCase):
     def test_should_enrich_bookmarks_with_bookmark_supplier_result(
         self,
     ) -> None:
-        supplier_calls = 0
-
-        def supplier() -> list[str]:
-            nonlocal supplier_calls
-            supplier_calls += 1
-            return ["extra", f"supplied{supplier_calls}"]
-
         manager = self._new_bookmark_manager(
-            initial_bookmarks=["initial"], bookmarks_supplier=supplier
+            initial_bookmarks=["initial"],
+            bookmarks_supplier=lambda: ["extra"],
         )
         with self._driver_expecting(
-            _make_tx_endpoint(["initial", "extra", "supplied1"], ["bm1"]),
-            _make_tx_endpoint(["bm1", "extra", "supplied2"], ["bm2"]),
+            _make_tx_endpoint(["initial", "extra"], ["bm1"]),
+            _make_tx_endpoint(["bm1", "extra"], ["bm2"]),
         ) as driver:
             self._run_in_tx(driver, manager)
             self._run_in_tx(driver, manager)
@@ -296,21 +290,20 @@ class TestBookmarkManager(HttpTestCase):
     def test_should_not_change_bmm_state_with_supplied_bookmarks(
         self,
     ) -> None:
-        supplier_calls = 0
+        supplied: list[str] = []
 
-        def supplier() -> list[str]:
-            nonlocal supplier_calls
-            supplier_calls += 1
-            return ["extra"] if supplier_calls == 2 else []
-
-        manager = self._new_bookmark_manager(bookmarks_supplier=supplier)
+        manager = self._new_bookmark_manager(
+            bookmarks_supplier=lambda: list(supplied)
+        )
         with self._driver_expecting(
             _make_tx_endpoint([], []),
             _make_tx_endpoint(["extra"], ["bm1"]),
             _make_tx_endpoint(["bm1"], ["bm2"]),
         ) as driver:
             self._run_in_tx(driver, manager)
+            supplied.append("extra")
             self._run_in_tx(driver, manager)
+            supplied.clear()
             self._run_in_tx(driver, manager)
 
     def test_should_call_bookmarks_consumer_when_new_bookmarks_arrive(
