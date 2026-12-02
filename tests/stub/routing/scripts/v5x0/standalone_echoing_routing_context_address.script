@@ -1,0 +1,40 @@
+!: BOLT #VERSION#
+!: ALLOW CONCURRENT
+
+{{
+    C: HELLO {"scheme": "basic", "credentials": "c", "principal": "p", "user_agent": "007", "routing": {"address": "#CONFIGURED#"}, "[patch_bolt]": "*"}
+    S: SUCCESS {"server": "#SERVER_AGENT#", "connection_id": "bolt-123456789"}
+    *: RESET
+    {?
+        C: ROUTE {"address": "#CONFIGURED#"} "*" {"db": "adb"}
+        S: SUCCESS { "rt": { "ttl": 1000, "db": "adb", "servers": [{"addresses": ["#CONFIGURED#"], "role":"ROUTE"}, {"addresses": ["#CONFIGURED#"], "role":"READ"}, {"addresses": ["#CONFIGURED#"], "role":"WRITE"}]}}
+        *: RESET
+    ?}
+    {?
+        C: RUN "RETURN 1 as n" {} {"mode": "r", "db": "adb"}
+        S: SUCCESS {"fields": ["n"]}
+        C: PULL {"n": 1000}
+        S: RECORD [1]
+           SUCCESS {"type": "r"}
+        *: RESET
+    ?}
+    ?: GOODBYE
+----
+    C: HELLO {"scheme": "basic", "credentials": "c", "principal": "p", "user_agent": "007", "routing": {"address": "#HOST#:9000"}, "[patch_bolt]": "*"}
+    S: SUCCESS {"server": "#SERVER_AGENT#", "connection_id": "bolt-123456789"}
+    *: RESET
+    {?
+        C: ROUTE {"address": "#HOST#:9000"} "*" {"db": "adb"}
+        S: SUCCESS { "rt": { "ttl": 1000, "db": "adb", "servers": [{"addresses": ["#HOST#:9000"], "role":"ROUTE"}, {"addresses": ["#HOST#:9000"], "role":"READ"}, {"addresses": ["#HOST#:9000"], "role":"WRITE"}]}}
+        *: RESET
+    ?}
+    {?
+        C: RUN "RETURN 1 as n" {} {"mode": "r", "db": "adb"}
+        S: SUCCESS {"fields": ["n"]}
+        C: PULL {"n": 1000}
+        S: RECORD [1]
+           SUCCESS {"type": "r"}
+        *: RESET
+    ?}
+    ?: GOODBYE
+}}

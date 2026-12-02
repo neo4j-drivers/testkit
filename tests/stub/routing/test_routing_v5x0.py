@@ -2626,6 +2626,32 @@ class RoutingV5x0(RoutingBase):
         self._routingServer1.done()
         self._readServer1.done()
 
+    def test_should_reach_server_when_resolver_maps_configured_address(self):
+        if self.bolt_version in ("3", "4.2", "4.3"):
+            self.skipTest("the script needs the Bolt 4.4+ ROUTE message")
+        configured_address = "unresolvable.invalid:9999"
+        server = self._routingServer1
+
+        def resolver(address):
+            return [server.address]
+
+        vars_ = self.get_vars()
+        vars_["#CONFIGURED#"] = configured_address
+        driver = Driver(self._backend, "neo4j://" + configured_address,
+                        self._auth, self._userAgent, resolver_fn=resolver)
+        self.start_server(
+            server, "standalone_echoing_routing_context_address.script", vars_
+        )
+
+        session = driver.session("r", database=self.adb)
+        result = session.run("RETURN 1 as n")
+        sequence = self.collect_records(result)
+        session.close()
+        driver.close()
+
+        server.done()
+        self.assertEqual([1], sequence)
+
     def test_should_fail_when_driver_closed_using_session_run(self):
         # TODO remove this block once fixed
         if get_driver_name() in ["dotnet", "javascript"]:
