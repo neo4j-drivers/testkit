@@ -4,6 +4,7 @@ from collections import defaultdict
 import nutkit.protocol as types
 from nutkit.frontend import Driver
 from tests.shared import (
+    dns_resolve_single,
     driver_feature,
     get_dns_resolved_server_address,
     get_driver_name,
@@ -2599,6 +2600,57 @@ class RoutingV5x0(RoutingBase):
         self.assertEqual(self.server_agent, agent)
         self._routingServer1.done()
         self._readServer1.done()
+
+    def test_should_keep_configured_routing_address_for_members_on_other_hosts(
+        self
+    ):
+        member_host = dns_resolve_single(self._routingServer1.host)
+        if member_host == self._routingServer1.host:
+            self.skipTest("the stub host must be a name that resolves to "
+                          "a different address")
+        vars_ = self.get_vars()
+        vars_["#MEMBERHOST#"] = member_host
+        driver = Driver(self._backend, self._uri_with_context, self._auth,
+                        user_agent=self._userAgent)
+        self.start_server(self._routingServer1,
+                          "router_adb_members_on_another_host.script", vars_)
+        self.start_server(self._readServer1,
+                          "reader_with_explicit_hello.script")
+
+        session = driver.session("r", database=self.adb)
+        result = session.run("RETURN 1 as n")
+        list(result)
+        session.close()
+        driver.close()
+
+        self._routingServer1.done()
+        self._readServer1.done()
+
+    def test_should_reach_server_when_resolver_maps_configured_address(self):
+        if self.bolt_version in ("3", "4.2", "4.3"):
+            self.skipTest("the script needs the Bolt 4.4+ ROUTE message")
+        configured_address = "unresolvable.invalid:9999"
+        server = self._routingServer1
+
+        def resolver(address):
+            return [server.address]
+
+        vars_ = self.get_vars()
+        vars_["#CONFIGURED#"] = configured_address
+        driver = Driver(self._backend, "neo4j://" + configured_address,
+                        self._auth, self._userAgent, resolver_fn=resolver)
+        self.start_server(
+            server, "standalone_echoing_routing_context_address.script", vars_
+        )
+
+        session = driver.session("r", database=self.adb)
+        result = session.run("RETURN 1 as n")
+        sequence = self.collect_records(result)
+        session.close()
+        driver.close()
+
+        server.done()
+        self.assertEqual([1], sequence)
 
     def test_should_fail_when_driver_closed_using_session_run(self):
         # TODO remove this block once fixed

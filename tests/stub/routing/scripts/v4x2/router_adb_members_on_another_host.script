@@ -1,0 +1,12 @@
+!: BOLT #VERSION#
+
+C: HELLO {"scheme": "basic", "credentials": "c", "principal": "p", "user_agent": "007", "routing": #ROUTINGCTX#}
+S: SUCCESS {"server": "#SERVER_AGENT#", "connection_id": "bolt-123456789"}
+*: RESET
+C: RUN "CALL dbms.routing.getRoutingTable($context, $database)" {"context": #ROUTINGCTX#, "database": "adb"} {"[mode]": "r", "db": "system", "[bookmarks]": "*"}
+S: SUCCESS {"fields": ["ttl", "servers"]}
+C: PULL {"n": -1}
+S: RECORD [1000, [{"addresses": ["#HOST#:9000"], "role":"ROUTE"}, {"addresses": ["#MEMBERHOST#:9010", "#MEMBERHOST#:9011"], "role":"READ"}, {"addresses": ["#MEMBERHOST#:9020", "#MEMBERHOST#:9021"], "role":"WRITE"}]]
+   SUCCESS {"type": "r"}
+*: RESET
+?: GOODBYE
