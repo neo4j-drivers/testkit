@@ -11,10 +11,10 @@ repos:
       - id: end-of-file-fixer
       - id: mixed-line-ending
         exclude: ^diagrams/
-        args: [ --fix=lf ]
+        args: [--fix=lf]
       - id: trailing-whitespace
         exclude: ^diagrams/
-        args: [ --markdown-linebreak-ext=md ]
+        args: [--markdown-linebreak-ext=md]
   - repo: https://github.com/pycqa/flake8
     rev: 1c7fec1973ed3a7c192dbe1e96906fbbd1dbe49e  # 7.5.0
     hooks:

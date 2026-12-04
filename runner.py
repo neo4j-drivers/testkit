@@ -92,9 +92,10 @@ class Container:
             "TEST_NEO4J_EDITION": neo4j_config.edition,
             "TEST_NEO4J_CLUSTER": neo4j_config.cluster
         })
-        self._container.exec([
-            PYTHON_BIN, "-m", "tests.neo4j.suites", suite, neo4j_config.name],
-            env_map=self._env)
+        self._container.exec(
+            [PYTHON_BIN, "-m", "tests.neo4j.suites", suite, neo4j_config.name],
+            env_map=self._env
+        )
 
     def run_neo4j_tests_env_config(self):
         for key in ("TEST_NEO4J_HOST",
@@ -138,9 +139,10 @@ class Container:
             "TEST_NEO4J_EDITION": neo4j_config.edition,
             "TEST_NEO4J_CLUSTER": neo4j_config.cluster
         })
-        self._container.exec([
-            PYTHON_BIN, "-m", "unittest", "-v", test_pattern],
-            env_map=self._env)
+        self._container.exec(
+            [PYTHON_BIN, "-m", "unittest", "-v", test_pattern],
+            env_map=self._env
+        )
 
     def run_selected_neo4j_tests_env_config(self, test_pattern):
         for key in ("TEST_NEO4J_HOST",
@@ -153,6 +155,7 @@ class Container:
             self._env.update({key: os.environ.get(key)})
         if self._env.get("TEST_NEO4J_HOST") == "localhost":
             self._env.update({"TEST_NEO4J_HOST": "host.docker.internal"})
-        self._container.exec([
-            PYTHON_BIN, "-m", "unittest", "-v", test_pattern],
-            env_map=self._env)
+        self._container.exec(
+            [PYTHON_BIN, "-m", "unittest", "-v", test_pattern],
+            env_map=self._env
+        )
