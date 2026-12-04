@@ -85,7 +85,7 @@ class CopyableRLock:
 
 
 class LineError(lark.GrammarError):
-    def __init__(self, line, *args, **kwargs):
+    def __init__(self, line, *args, **kwargs):  # noqa: B042
         assert isinstance(line, Line)
         self.line = line
         if args and isinstance(args[0], str):
@@ -95,7 +95,7 @@ class LineError(lark.GrammarError):
         super().__init__(*args, **kwargs)
 
     def __repr__(self):
-        str(self.args)
+        return str(self.args)
 
 
 class Line(str, abc.ABC):
