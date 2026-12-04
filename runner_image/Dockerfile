@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.4
+# syntax=docker/dockerfile:1.20
 FROM ubuntu:26.04 AS build
 
 ARG DEBIAN_FRONTEND=noninteractive
