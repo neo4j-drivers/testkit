@@ -3,6 +3,7 @@ from __future__ import annotations
 import abc
 import base64
 import dataclasses
+import json
 import typing as t
 import urllib.parse
 
@@ -11,6 +12,7 @@ from pytest_httpserver.httpserver import (
     HandlerType,
     RequestMatcher,
 )
+from werkzeug import Response
 
 from ..http_types import (
     HttpType,
@@ -18,10 +20,7 @@ from ..http_types import (
 )
 
 if t.TYPE_CHECKING:
-    from werkzeug import (
-        Request,
-        Response,
-    )
+    from werkzeug import Request
     from werkzeug.datastructures import Headers
 
     from nutkit import protocol as types
@@ -297,26 +296,88 @@ class HttpEndpoint(abc.ABC):
                 "application/vnd.neo4j.query",
                 "application/vnd.neo4j.query.v1.0",
             }
-        elif protocol_version == ProtocolVersion.V1_1:
-            return content_type == "application/vnd.neo4j.query.v1.1"
-        else:
-            raise NotImplementedError("TODO")
+        return content_type == _media_type(protocol_version)
 
     @classmethod
     def _version_as_header(
         cls,
         protocol_version: ProtocolVersion,
+        jsonl: bool = False,
     ) -> dict[str, str]:
-        if protocol_version == ProtocolVersion.V1_0:
-            return {
-                "Content-Type": "application/vnd.neo4j.query",
-            }
-        elif protocol_version == ProtocolVersion.V1_1:
-            return {
-                "Content-Type": "application/vnd.neo4j.query.v1.1",
-            }
-        else:
-            raise NotImplementedError("TODO")
+        media_type = _media_type(protocol_version)
+        if jsonl:
+            media_type += "+jsonl"
+        return {"Content-Type": media_type}
+
+    @classmethod
+    def _verify_accepts_jsonl(
+        cls,
+        protocol_version: ProtocolVersion,
+        headers: Headers,
+    ) -> bool:
+        expected = f"{_media_type(protocol_version)}+jsonl"
+        accepted = (
+            media_range.split(";")[0].strip()
+            for accept in headers.getlist("Accept")
+            for media_range in accept.split(",")
+        )
+        return expected in accepted
+
+    @classmethod
+    def _respond(
+        cls,
+        body: dict[str, t.Any],
+        status_code: int,
+        protocol_version: ProtocolVersion,
+        jsonl: bool,
+        ends_early: bool = False,
+    ) -> Response:
+        if not jsonl or status_code in {401, 406}:
+            return Response(
+                json.dumps(body),
+                status=status_code,
+                headers=cls._version_as_header(protocol_version),
+            )
+        headers = cls._version_as_header(protocol_version, jsonl=True)
+        if status_code >= 300:
+            error = {"$event": "Error", "_body": body.get("errors", [])}
+            return Response(
+                json.dumps(error), status=status_code, headers=headers
+            )
+        events = _jsonl_events(body, ends_early)
+        lines = "\n ".join(json.dumps(event) for event in events)
+        return Response(lines + "\n", status=status_code, headers=headers)
+
+
+def _media_type(protocol_version: ProtocolVersion) -> str:
+    if protocol_version == ProtocolVersion.V1_0:
+        return "application/vnd.neo4j.query"
+    return f"application/vnd.neo4j.query.v{protocol_version.value}"
+
+
+def _jsonl_events(
+    body: dict[str, t.Any], ends_early: bool
+) -> t.Iterator[dict[str, t.Any]]:
+    """
+    Split a buffered response body into the events of a JSONL stream.
+
+    A body carrying ``errors`` ends with an Error event and no Summary, as a
+    server does when a query fails after its stream has started.
+    ``ends_early`` stops after the records, as a stream that is cut off does.
+    """
+    rest = dict(body)
+    data = rest.pop("data", {})
+    errors = rest.pop("errors", None)
+    header = {"fields": data["fields"]} if "fields" in data else {}
+    yield {"$event": "Header", "_body": header}
+    for values in data.get("values", ()):
+        yield {"$event": "Record", "_body": list(values)}
+    if ends_early:
+        return
+    if errors:
+        yield {"$event": "Error", "_body": errors}
+        return
+    yield {"$event": "Summary", "_body": rest}
 
 
 class HttpEndpointStateful(HttpEndpoint, abc.ABC):

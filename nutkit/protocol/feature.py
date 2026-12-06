@@ -158,6 +158,9 @@ class Feature(Enum):
     BOLT_PATCH_UTC = "Feature:Bolt:Patch:UTC"
     # The driver support connecting to the HTTP/Query API as initially released
     HTTP_QUERY_API_2_0 = "Feature:HTTP:QueryAPI:2.0"
+    # The driver asks the HTTP/Query API for results streamed as JSONL
+    # (`application/vnd.neo4j.query.v1.x+jsonl`) and reads them as they arrive
+    HTTP_QUERY_API_JSONL = "Feature:HTTP:QueryAPI:JSONL"
     # The driver retries idempotent errors on session run
     IDEMPOTENT_RETRIES = "Feature:IdempotentRetries"
     # The driver supports impersonation
