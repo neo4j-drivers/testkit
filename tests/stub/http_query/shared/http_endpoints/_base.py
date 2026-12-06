@@ -310,18 +310,42 @@ class HttpEndpoint(abc.ABC):
         return {"Content-Type": media_type}
 
     @classmethod
-    def _verify_accepts_jsonl(
+    def _jsonl_version(
         cls,
-        protocol_version: ProtocolVersion,
+        max_version: ProtocolVersion,
         headers: Headers,
-    ) -> bool:
-        expected = f"{_media_type(protocol_version)}+jsonl"
-        accepted = (
+    ) -> ProtocolVersion | None:
+        """
+        Pick the newest typed JSONL version the request accepts.
+
+        Versions above ``max_version`` are ignored. Returns ``None`` if the
+        request accepts none.
+        """
+        accepted = {
             media_range.split(";")[0].strip()
             for accept in headers.getlist("Accept")
             for media_range in accept.split(",")
-        )
-        return expected in accepted
+        }
+        versions = list(ProtocolVersion)
+        candidates = versions[: versions.index(max_version) + 1]
+        for version in reversed(candidates):
+            if f"{_media_type(version)}+jsonl" in accepted:
+                return version
+        return None
+
+    @classmethod
+    def _response_version(
+        cls,
+        protocol_version: ProtocolVersion,
+        jsonl: bool,
+        headers: Headers,
+    ) -> ProtocolVersion:
+        if not jsonl:
+            return protocol_version
+        version = cls._jsonl_version(protocol_version, headers)
+        if version is None:
+            raise ValueError("The request accepts no typed JSONL version")
+        return version
 
     @classmethod
     def _respond(

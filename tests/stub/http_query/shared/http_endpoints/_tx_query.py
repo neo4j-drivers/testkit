@@ -169,14 +169,15 @@ class HttpTxQueryEndpoint(HttpEndpoint):
         """
         Create the endpoint.
 
-        :param protocol_version: The media type version of the response.
-            Also expected as the request's Content-Type unless
-            ``request_version`` is given.
+        :param protocol_version: The media type version of the response,
+            or with ``jsonl`` the newest version it may stream at. Also
+            expected as the request's Content-Type unless ``request_version``
+            is given.
         :param request_version: The request's expected Content-Type version,
             when it differs from the response's.
-        :param jsonl: Require the request to accept
-            ``<protocol_version media type>+jsonl`` and answer with a JSONL
-            event stream.
+        :param jsonl: Require the request to accept a typed JSONL media type
+            and answer with a JSONL event stream, at the newest version it
+            accepts.
         """
         self._req = request
         self._res = response
@@ -226,8 +227,8 @@ class HttpTxQueryEndpoint(HttpEndpoint):
                 self._request_version, headers
             ):
                 return False
-            if self._jsonl and not self._verify_accepts_jsonl(
-                self._protocol_version, headers
+            if self._jsonl and (
+                self._jsonl_version(self._protocol_version, headers) is None
             ):
                 return False
             if not all(
@@ -293,6 +294,9 @@ class HttpTxQueryEndpoint(HttpEndpoint):
 
     def _handler(self) -> t.Callable[[Request], Response]:
         def handler(req: Request) -> Response:
+            version = self._response_version(
+                self._protocol_version, self._jsonl, req.headers
+            )
             body: dict[str, t.Any] = {}
 
             if self._res.transaction is not None:
@@ -311,7 +315,7 @@ class HttpTxQueryEndpoint(HttpEndpoint):
             if self._res.records is not None:
                 data["values"] = tuple(
                     tuple(
-                        value.serialize(self._protocol_version)
+                        value.serialize(version)
                         for value in record
                     )
                     for record in self._res.records
@@ -332,12 +336,12 @@ class HttpTxQueryEndpoint(HttpEndpoint):
 
             if self._res.plan is not None:
                 body["queryPlan"] = self._res.plan.json_dict(
-                    self._protocol_version
+                    version
                 )
 
             if self._res.profile is not None:
                 body["profiledQueryPlan"] = self._res.profile.json_dict(
-                    self._protocol_version
+                    version
                 )
 
             if self._res.notifications is not None:
@@ -349,7 +353,7 @@ class HttpTxQueryEndpoint(HttpEndpoint):
             if self._res.errors is not None:
                 body["errors"] = [
                     {
-                        k: serialize_any(v, self._protocol_version)
+                        k: serialize_any(v, version)
                         for k, v in error.items()
                     }
                     for error in self._res.errors
@@ -363,7 +367,7 @@ class HttpTxQueryEndpoint(HttpEndpoint):
             return self._respond(
                 body,
                 status_code,
-                self._protocol_version,
+                version,
                 self._jsonl,
                 self._res.ends_early,
             )

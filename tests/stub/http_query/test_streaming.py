@@ -35,14 +35,13 @@ def _cypher_ints(*values: int) -> list[list[types.CypherInt]]:
 
 def _streamed_query_endpoint(
     response: HttpQueryEndpoint.ResponseData,
-    protocol_version: ProtocolVersion = ProtocolVersion.V1_1,
 ) -> HttpQueryEndpoint:
     return HttpQueryEndpoint(
         HttpQueryEndpoint.RequestData(
             db=DB, auth=HttpTestCase.AUTH, query=QUERY
         ),
         response,
-        protocol_version=protocol_version,
+        protocol_version=ProtocolVersion.V1_1,
         request_version=ProtocolVersion.V1_0,
         jsonl=True,
     )
