@@ -13,6 +13,8 @@ from pytest_httpserver.httpserver import (
     RequestMatcher,
 )
 from werkzeug import Response
+from werkzeug.datastructures import MIMEAccept
+from werkzeug.http import parse_accept_header
 
 from ..http_types import (
     HttpType,
@@ -318,17 +320,15 @@ class HttpEndpoint(abc.ABC):
         """
         Pick the newest typed JSONL version the request accepts.
 
-        Versions above ``max_version`` are ignored. Returns ``None`` if the
-        request accepts none.
+        Versions above ``max_version`` are ignored, as are wildcards and
+        media types with ``q=0``. Returns ``None`` if the request accepts none.
         """
-        accepted = {
-            media_range.split(";")[0].strip()
-            for accept in headers.getlist("Accept")
-            for media_range in accept.split(",")
-        }
-        versions = list(ProtocolVersion)
-        candidates = versions[: versions.index(max_version) + 1]
-        for version in reversed(candidates):
+        accept = parse_accept_header(
+            ", ".join(headers.getlist("Accept")), MIMEAccept
+        )
+        accepted = {value for value, quality in accept if quality > 0}
+        candidates = (v for v in ProtocolVersion if v <= max_version)
+        for version in sorted(candidates, reverse=True):
             if f"{_media_type(version)}+jsonl" in accepted:
                 return version
         return None
