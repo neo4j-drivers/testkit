@@ -19,6 +19,7 @@ from ._point import Point
 from ._protocol_version import ProtocolVersion
 from ._relationship import Relationship
 from ._str import Str
+from ._uuid_type import Uuid
 from ._wildcard import Wildcard
 from ._zoned_date_time import ZonedDateTime
 from ._zoned_time import ZonedTime
@@ -45,6 +46,7 @@ __all__ = (
     "ProtocolVersion",
     "Relationship",
     "Str",
+    "Uuid",
     "Point",
     "Wildcard",
     "ZonedTime",
