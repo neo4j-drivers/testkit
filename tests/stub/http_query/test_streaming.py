@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import threading
+
 from nutkit import protocol as types
 from tests.stub.http_query.shared import (
     http_types,
@@ -84,6 +86,33 @@ class TestStreaming(HttpTestCase):
                     )
                     self.assertEqual(bookmarks, ["bookmark:1"])
 
+    def test_records_reach_the_caller_before_the_stream_ends(self) -> None:
+        release = threading.Event()
+        endpoint = _streamed_query_endpoint(
+            HttpQueryEndpoint.ResponseData(
+                fields=FIELDS,
+                records=_ints(1, 2, 3),
+                hold_after_first_record=release,
+            )
+        )
+
+        with self.server() as server:
+            server.install_discovery_endpoint()
+            server.install_endpoint(endpoint, handler_type=HandlerType.ONESHOT)
+            with (
+                self.driver(server, self.AUTH) as driver,
+                driver.session("w", database=DB) as session,
+            ):
+                result = session.run(QUERY)
+                first = result.next()
+                release.set()
+                rest = result.list()
+
+        self.assertEqual(first.values, [types.CypherInt(1)])
+        self.assertEqual(
+            [record.values for record in rest], _cypher_ints(2, 3)
+        )
+
     def test_consume_reads_the_summary_without_reading_records(self) -> None:
         notification = Notification(
             code="Neo.ClientNotification.Statement.CartesianProduct",
@@ -119,23 +148,24 @@ class TestStreaming(HttpTestCase):
         self.assertEqual(bookmarks, ["bookmark:1"])
 
     def test_records_before_a_failed_stream_are_delivered(self) -> None:
-        endings = (
-            ("error", {"errors": [ERROR], "status_code": 202}, ERROR["code"]),
-            ("cut off", {"ends_early": True}, None),
-        )
         with self.server() as server:
-            for ending, response_kwargs, expected_code in endings:
+            for cut_off in (False, True):
                 with (
-                    self.subTest(ending=ending),
+                    self.subTest(cut_off=cut_off),
                     self.server_session(server),
                 ):
-                    endpoint = _streamed_query_endpoint(
-                        HttpQueryEndpoint.ResponseData(
+                    if cut_off:
+                        response = HttpQueryEndpoint.ResponseData(
+                            fields=FIELDS, records=_ints(1, 2), ends_early=True
+                        )
+                    else:
+                        response = HttpQueryEndpoint.ResponseData(
                             fields=FIELDS,
                             records=_ints(1, 2),
-                            **response_kwargs,
+                            errors=[ERROR],
+                            status_code=202,
                         )
-                    )
+                    endpoint = _streamed_query_endpoint(response)
                     server.install_discovery_endpoint()
                     server.install_endpoint(
                         endpoint, handler_type=HandlerType.ONESHOT
@@ -152,8 +182,8 @@ class TestStreaming(HttpTestCase):
 
                     self.assertEqual(first.values, [types.CypherInt(1)])
                     self.assertEqual(second.values, [types.CypherInt(2)])
-                    if expected_code is not None:
-                        self.assertEqual(exc.exception.code, expected_code)
+                    if not cut_off:
+                        self.assertEqual(exc.exception.code, ERROR["code"])
 
     def test_error_before_the_stream_starts(self) -> None:
         endpoint = _streamed_query_endpoint(

@@ -4,6 +4,7 @@ import abc
 import base64
 import dataclasses
 import json
+import threading
 import typing as t
 import urllib.parse
 
@@ -355,6 +356,7 @@ class HttpEndpoint(abc.ABC):
         protocol_version: ProtocolVersion,
         jsonl: bool,
         ends_early: bool = False,
+        hold_after_first_record: threading.Event | None = None,
     ) -> Response:
         if not jsonl or status_code in {401, 406}:
             return Response(
@@ -369,8 +371,11 @@ class HttpEndpoint(abc.ABC):
                 json.dumps(error), status=status_code, headers=headers
             )
         events = _jsonl_events(body, ends_early)
-        lines = "\n ".join(json.dumps(event) for event in events)
-        return Response(lines + "\n", status=status_code, headers=headers)
+        return Response(
+            _jsonl_lines(events, hold_after_first_record),
+            status=status_code,
+            headers=headers,
+        )
 
 
 def _media_type(protocol_version: ProtocolVersion) -> str:
@@ -402,6 +407,29 @@ def _jsonl_events(
         yield {"$event": "Error", "_body": errors}
         return
     yield {"$event": "Summary", "_body": rest}
+
+
+def _jsonl_lines(
+    events: t.Iterable[dict[str, t.Any]], hold: threading.Event | None
+) -> t.Iterator[str]:
+    """
+    Write the events as JSONL, sending each line as it is produced.
+
+    With ``hold``, wait after the first Record until it is set, and end the
+    stream there if it isn't set within ``_HOLD_TIMEOUT_SECONDS``.
+    """
+    indent = ""
+    for event in events:
+        yield f"{indent}{json.dumps(event)}\n"
+        indent = " "
+        if hold is not None and event["$event"] == "Record":
+            released = hold.wait(_HOLD_TIMEOUT_SECONDS)
+            hold = None
+            if not released:
+                return
+
+
+_HOLD_TIMEOUT_SECONDS = 5
 
 
 class HttpEndpointStateful(HttpEndpoint, abc.ABC):
