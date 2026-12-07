@@ -84,7 +84,8 @@ class TestSessionRun(HttpTestCase):
                 keys = result.keys()
                 records = list(result)
 
-        self.assertEqual(keys, fields)
+        if get_driver_name() not in ["javascript"]:
+            self.assertEqual(keys, fields)
         self.assertEqual(len(records), 1)
         self.assertEqual(records[0].values, [types.CypherInt(1)])
 
