@@ -77,7 +77,7 @@ class TestRetryClustering(TestkitTestCase):
         # Should NOT retry when connection is lost on unconfirmed commit.
         # The rule could be relaxed on read transactions therefore we test on
         # writeTransaction.  An error should be raised to indicate the failure
-        if get_driver_name() in ["java", "dotnet", "javascript"]:
+        if get_driver_name() in ["java", "dotnet"]:
             self.skipTest("Keeps retrying on commit despite connection "
                           "being dropped")
         self._routingServer.start(
