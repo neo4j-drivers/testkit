@@ -10,7 +10,10 @@ from contextlib import (
 from nutkit import protocol
 from nutkit import protocol as types
 from nutkit.frontend import Driver
-from tests.shared import TestkitTestCase, get_driver_name
+from tests.shared import (
+    get_driver_name,
+    TestkitTestCase,
+)
 from tests.stub.http_query.shared.http_endpoints import HttpQueryEndpoint
 from tests.stub.http_query.shared.http_server import HTTPServer
 
