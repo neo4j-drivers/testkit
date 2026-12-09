@@ -660,4 +660,17 @@ class Bolt6x1Protocol(Bolt6x0Protocol):
     server_agent = "Neo4j/2026.06.0"
 
 
+class Bolt6x2Protocol(Bolt6x1Protocol):
+    protocol_version = (6, 2)
+    version_aliases = set()
+    equivalent_versions = set()
+
+    packstream_version = 4
+    handshake_minor_support = True
+    handshake_range_support = True
+    max_handshake_manifest_version = 1
+
+    server_agent = "Neo4j/2026.12.0"
+
+
 # [stub-bolt-change] search tag when adding/removing bolt version support
