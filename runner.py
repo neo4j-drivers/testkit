@@ -91,7 +91,10 @@ class Container:
         self._container.exec(
             ["go", "build", "-v", "."],
             workdir="/testkit/tlsserver",
-            env_map={"GO111MODULE": "off"},
+            env_map={
+                "GO111MODULE": "off",
+                "CGO_ENABLED": "0",
+            },
         )
         self._container.exec(
             [PYTHON_BIN, "-m", "tests.tls.suites"]
