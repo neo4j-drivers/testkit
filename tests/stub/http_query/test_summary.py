@@ -750,6 +750,10 @@ class TestSummaryQueryType(_SummaryTestBase):
             self.assertEqual("ProtocolError", exc.errorType)
             self.assertIn(query_type, message)
             self.assertIn("query type", message)
+        elif driver_name in ["javascript"]:
+            self.assertEqual("Neo4jError", exc.errorType)
+            self.assertIn(query_type, message)
+            self.assertIn("query type", message)
         else:
             raise NotImplementedError(f"Add error mapping for {driver_name}")
 
