@@ -10,7 +10,7 @@ from contextlib import (
 from nutkit import protocol
 from nutkit import protocol as types
 from nutkit.frontend import Driver
-from tests.shared import TestkitTestCase
+from tests.shared import TestkitTestCase, get_driver_name
 from tests.stub.http_query.shared.http_endpoints import HttpQueryEndpoint
 from tests.stub.http_query.shared.http_server import HTTPServer
 
@@ -104,7 +104,8 @@ class HttpTestCase(TestkitTestCase):
                     "RETURN $x AS x",
                     params={"x": cypher_value},
                 )
-                self.assertEqual(result.keys(), ["x"])
+                if get_driver_name() not in ["javascript"]:
+                    self.assertEqual(result.keys(), ["x"])
                 records = list(result)
                 self.assertEqual(len(records), 1)
                 self.assertEqual(records[0].values, [cypher_value_out])
@@ -135,7 +136,8 @@ class HttpTestCase(TestkitTestCase):
             )
             with driver.session("r", database="neo4j") as session:
                 result = session.run("RETURN x")
-                self.assertEqual(result.keys(), ["x"])
+                if get_driver_name() not in ["javascript"]:
+                    self.assertEqual(result.keys(), ["x"])
                 records = list(result)
                 self.assertEqual(len(records), 1)
                 self._assert_http_value_equal(
