@@ -97,6 +97,16 @@ class LineError(lark.GrammarError):
     def __repr__(self):
         return str(self.args)
 
+    def __copy__(self):
+        obj = LineError(self.line)
+        obj.args = self.args
+        return obj
+
+    def __deepcopy__(self, memo):
+        obj = LineError(deepcopy(self.line, memo))
+        obj.args = deepcopy(self.args, memo)
+        return obj
+
 
 class Line(str, abc.ABC):
     def __new__(cls, line_number: int, raw_line, content: str):
