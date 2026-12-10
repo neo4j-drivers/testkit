@@ -385,8 +385,7 @@ impl BoltVersion {
             BoltVersion::V5_7 => "Neo4j/5.26.0",
             BoltVersion::V5_8 => "Neo4j/5.26.0",
             BoltVersion::V6_0 => "Neo4j/2025.10.0",
-            // TODO: update once Bolt 6.1 has been released server-side
-            BoltVersion::V6_1 => "Neo4j/2026.06.0",
+            BoltVersion::V6_1 => "Neo4j/2026.09.0",
             BoltVersion::V6_2 => "Neo4j/2026.12.0",
         }
     }

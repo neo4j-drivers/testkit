@@ -159,10 +159,18 @@ class TestProtocolVersions(TestkitTestCase):
     def test_supports_bolt6x0(self):
         self._run("6x0")
 
+    @driver_feature(types.Feature.BOLT_6_1)
+    def test_supports_bolt6x1(self):
+        self._run("6x1")
+
+    @driver_feature(types.Feature.BOLT_6_2)
+    def test_supports_bolt6x2(self):
+        self._run("6x2")
+
     @driver_feature(types.Feature.BOLT_HANDSHAKE_MANIFEST_V1)
     def test_supports_manifest_v1(self):
         for version in (
-            "6x0",
+            "6x2", "6x1", "6x0",
             "5x8", "5x7",
         ):
             if not self.driver_supports_bolt(version):
@@ -172,7 +180,7 @@ class TestProtocolVersions(TestkitTestCase):
 
     def test_server_version(self):
         for version in (
-            "6x0",
+            "6x2", "6x1", "6x0",
             "5x8", "5x7", "5x6", "5x4", "5x3", "5x2", "5x1", "5x0",
             "4x4", "4x3", "4x2", "3"
         ):
@@ -183,7 +191,7 @@ class TestProtocolVersions(TestkitTestCase):
 
     def test_server_agent(self):
         for version in (
-            "6x0",
+            "6x2", "6x1", "6x0",
             "5x8", "5x7", "5x6", "5x4", "5x3", "5x2", "5x1", "5x0",
             "4x4", "4x3", "4x2", "3"
         ):
@@ -215,7 +223,7 @@ class TestProtocolVersions(TestkitTestCase):
         if get_driver_name() in ["javascript", "dotnet"]:
             self.skipTest("Backend doesn't support server address in summary")
         for version in (
-            "6x0",
+            "6x2", "6x1", "6x0",
             "5x8", "5x7", "5x6", "5x4", "5x3", "5x2", "5x1", "5x0",
             "4x4", "4x3", "4x2", "3"
         ):
