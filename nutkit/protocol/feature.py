@@ -162,6 +162,9 @@ class Feature(Enum):
     # (`application/vnd.neo4j.query[.v1.x]+jsonl`) and hands each record to
     # the caller as it arrives, before the stream has ended
     HTTP_QUERY_API_JSONL = "Feature:HTTP:QueryAPI:JSONL"
+    # The driver supports sending and receiving UUID values over the
+    # HTTP/Query API (media type `application/vnd.neo4j.query.v1.2`)
+    HTTP_QUERY_API_TYPE_UUID = "Feature:HTTP:QueryAPI:Type.UUID"
     # The driver retries idempotent errors on session run
     IDEMPOTENT_RETRIES = "Feature:IdempotentRetries"
     # The driver supports impersonation
