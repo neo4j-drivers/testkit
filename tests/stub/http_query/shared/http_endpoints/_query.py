@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import json
 import re
+import threading
 import typing as t
 from dataclasses import (
     dataclass,
@@ -155,6 +155,10 @@ class HttpQueryEndpoint(HttpEndpoint):
         notifications: list[Notification] | None = None
         errors: list[dict[str, object]] | None = None
         status_code: int | None = None
+        # Only for JSONL: end the stream after the records, with no Summary
+        ends_early: bool = False
+        # Only for JSONL: send the rest of the stream once this is set
+        hold_after_first_record: threading.Event | None = None
 
         def _get_counters(self, req: Request) -> t.Any:
             if isinstance(self.counters, AutoRespond):
@@ -171,6 +175,8 @@ class HttpQueryEndpoint(HttpEndpoint):
     _req: RequestData
     _res: ResponseData
     _protocol_version: ProtocolVersion
+    _request_version: ProtocolVersion
+    _jsonl: bool
     _extra_body_verification: tuple[t.Callable[[dict[str, object]], bool], ...]
     _extra_header_verification: tuple[t.Callable[[Headers], bool], ...]
 
@@ -185,10 +191,27 @@ class HttpQueryEndpoint(HttpEndpoint):
         extra_header_verification: t.Iterable[
             t.Callable[[Headers], bool]
         ] = (),
+        request_version: ProtocolVersion | None = None,
+        jsonl: bool = False,
     ) -> None:
+        """
+        Create the endpoint.
+
+        :param protocol_version: The media type version of the response,
+            or with ``jsonl`` the newest version it may stream at. Also
+            expected as the request's Content-Type unless ``request_version``
+            is given.
+        :param request_version: The request's expected Content-Type version,
+            when it differs from the response's.
+        :param jsonl: Require the request to accept a typed JSONL media type
+            and answer with a JSONL event stream, at the newest version it
+            accepts.
+        """
         self._req = request
         self._res = response
         self._protocol_version = protocol_version
+        self._request_version = request_version or protocol_version
+        self._jsonl = jsonl
         self._extra_body_verification = tuple(extra_body_verification)
         self._extra_header_verification = tuple(extra_header_verification)
 
@@ -215,6 +238,8 @@ class HttpQueryEndpoint(HttpEndpoint):
                 fields = [
                     f"{super_repr[:-1]}",
                     f"protocol_version={this._protocol_version!r}",
+                    f"request_version={this._request_version!r}",
+                    f"jsonl={this._jsonl!r}",
                     f"query={this._req.query!r}",
                 ]
                 if this._req.impersonated_user is not None:
@@ -234,7 +259,11 @@ class HttpQueryEndpoint(HttpEndpoint):
 
         def match_headers(headers: Headers) -> bool:
             if not self._verify_version_header(
-                self._protocol_version, headers
+                self._request_version, headers
+            ):
+                return False
+            if self._jsonl and (
+                self._jsonl_version(self._protocol_version, headers) is None
             ):
                 return False
             if not all(
@@ -263,7 +292,7 @@ class HttpQueryEndpoint(HttpEndpoint):
                 return False
             parameters = body.get("parameters")
             if not self._req._match_parameters(
-                parameters, self._protocol_version
+                parameters, self._request_version
             ):
                 return False
             if not all(check(body) for check in this._extra_body_verification):
@@ -292,6 +321,9 @@ class HttpQueryEndpoint(HttpEndpoint):
 
     def _handler(self) -> t.Callable[[Request], Response]:
         def handler(req: Request) -> Response:
+            version = self._response_version(
+                self._protocol_version, self._jsonl, req.headers
+            )
             body: dict[str, t.Any] = {}
 
             data: dict[str, t.Any] = {}
@@ -300,7 +332,7 @@ class HttpQueryEndpoint(HttpEndpoint):
             if self._res.records is not None:
                 data["values"] = tuple(
                     tuple(
-                        value.serialize(self._protocol_version)
+                        value.serialize(version)
                         for value in record
                     )
                     for record in self._res.records
@@ -325,12 +357,12 @@ class HttpQueryEndpoint(HttpEndpoint):
 
             if self._res.plan is not None:
                 body["queryPlan"] = self._res.plan.json_dict(
-                    self._protocol_version
+                    version
                 )
 
             if self._res.profile is not None:
                 body["profiledQueryPlan"] = self._res.profile.json_dict(
-                    self._protocol_version
+                    version
                 )
 
             if self._res.notifications is not None:
@@ -342,7 +374,7 @@ class HttpQueryEndpoint(HttpEndpoint):
             if self._res.errors is not None:
                 body["errors"] = [
                     {
-                        k: serialize_any(v, self._protocol_version)
+                        k: serialize_any(v, version)
                         for k, v in error.items()
                     }
                     for error in self._res.errors
@@ -353,10 +385,13 @@ class HttpQueryEndpoint(HttpEndpoint):
             else:
                 status_code = self._res.status_code
 
-            return Response(
-                json.dumps(body),
-                status=status_code,
-                headers=self._version_as_header(self._protocol_version),
+            return self._respond(
+                body,
+                status_code,
+                version,
+                self._jsonl,
+                self._res.ends_early,
+                self._res.hold_after_first_record,
             )
 
         return handler

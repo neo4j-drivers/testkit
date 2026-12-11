@@ -58,7 +58,7 @@
   * [ ] test new types
     * [ ] vectors
     * [ ] unsupported type
-  * [ ] support `+jsonl` content type
+  * [x] support `+jsonl` content type
 * [ ] features to be implemented server-side
   * [ ] notification filtering
   * [ ] Transaction config

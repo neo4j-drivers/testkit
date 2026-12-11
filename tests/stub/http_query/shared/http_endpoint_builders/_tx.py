@@ -126,6 +126,8 @@ class TxEndpointBuilder:
             t.Callable[[Headers], bool], ...
         ] = (),
         query_status_code: int | None = None,
+        jsonl: bool = False,
+        ends_early: bool = False,
     ) -> t.Self:
         if self._tx_errors is not None and query_errors is not None:
             raise ValueError(
@@ -194,6 +196,8 @@ class TxEndpointBuilder:
                             *extra_header_verification,
                         ),
                         status_code=query_status_code,
+                        jsonl=jsonl,
+                        ends_early=ends_early,
                     )
                 )
         if self._pipeline_begin in {Potential.NO, Potential.MAYBE}:
@@ -222,6 +226,8 @@ class TxEndpointBuilder:
                         *extra_header_verification,
                     ),
                     status_code=query_status_code,
+                    jsonl=jsonl,
+                    ends_early=ends_early,
                 )
             )
         return self
@@ -403,6 +409,8 @@ class TxEndpointBuilder:
             t.Callable[[Headers], bool], ...
         ] = (),
         status_code: int | None = None,
+        jsonl: bool = False,
+        ends_early: bool = False,
     ) -> HttpEndpoint:
         tx_data = None
         if not errors:
@@ -429,9 +437,17 @@ class TxEndpointBuilder:
                 notifications=notifications,
                 errors=errors,
                 status_code=status_code,
+                ends_early=ends_early,
             ),
             extra_body_verification=extra_body_verification,
             extra_header_verification=extra_header_verification,
+            protocol_version=(
+                http_types.ProtocolVersion.V1_1
+                if jsonl
+                else http_types.ProtocolVersion.V1_0
+            ),
+            request_version=http_types.ProtocolVersion.V1_0,
+            jsonl=jsonl,
         )
 
     @classmethod
