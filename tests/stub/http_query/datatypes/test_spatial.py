@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from nutkit import protocol as types
+from tests.shared import get_driver_name
 from tests.stub.http_query.datatypes._test_case import HttpDataTypeTestCase
 from tests.stub.http_query.shared import http_types
 
@@ -27,6 +28,9 @@ class TestSpatial(HttpDataTypeTestCase):
                         -(2 + 1 + 2e-51),
                     ),
                 ):
+                    # skip -0.0 for javascript driver as the backend translates it to a 0 integer
+                    if get_driver_name() in ["javascript"] and coordinates[0] == -0.0:
+                        continue
                     cypher_value = types.CypherPoint(system, *coordinates)
                     with self.subTest(x=cypher_value):
                         self._echo_session_run(
