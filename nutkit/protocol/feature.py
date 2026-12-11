@@ -149,6 +149,8 @@ class Feature(Enum):
     BOLT_6_0 = "Feature:Bolt:6.0"
     # The driver supports Bolt protocol version 6.1
     BOLT_6_1 = "Feature:Bolt:6.1"
+    # The driver supports Bolt protocol version 6.2
+    BOLT_6_2 = "Feature:Bolt:6.2"
     # The driver supports negotiating the Bolt protocol version with the server
     # using handshake manifest v1.
     BOLT_HANDSHAKE_MANIFEST_V1 = "Feature:Bolt:HandshakeManifestV1"

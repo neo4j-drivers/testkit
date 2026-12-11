@@ -30,6 +30,7 @@ pub enum BoltVersion {
     V5_8,
     V6_0,
     V6_1,
+    V6_2,
 }
 
 impl Display for BoltVersion {
@@ -70,6 +71,7 @@ impl BoltVersion {
             (6, Some(x)) => match x {
                 0 => BoltVersion::V6_0,
                 1 => BoltVersion::V6_1,
+                2 => BoltVersion::V6_2,
                 _ => return None,
             },
             _ => return None,
@@ -97,6 +99,7 @@ impl BoltVersion {
             BoltVersion::V5_8 => 5,
             BoltVersion::V6_0 => 6,
             BoltVersion::V6_1 => 6,
+            BoltVersion::V6_2 => 6,
         }
     }
 
@@ -121,6 +124,7 @@ impl BoltVersion {
             BoltVersion::V5_8 => 8,
             BoltVersion::V6_0 => 0,
             BoltVersion::V6_1 => 1,
+            BoltVersion::V6_2 => 2,
         }
     }
 
@@ -145,6 +149,7 @@ impl BoltVersion {
             BoltVersion::V5_8 => JoltVersion::V2,
             BoltVersion::V6_0 => JoltVersion::V3,
             BoltVersion::V6_1 => JoltVersion::V4,
+            BoltVersion::V6_2 => JoltVersion::V4,
         }
     }
 
@@ -169,6 +174,7 @@ impl BoltVersion {
             BoltVersion::V5_8 => PackStreamVersion::V1,
             BoltVersion::V6_0 => PackStreamVersion::V1,
             BoltVersion::V6_1 => PackStreamVersion::V2,
+            BoltVersion::V6_2 => PackStreamVersion::V2,
         }
     }
 
@@ -201,6 +207,7 @@ impl BoltVersion {
             BoltVersion::V5_8 => 1,
             BoltVersion::V6_0 => 1,
             BoltVersion::V6_1 => 1,
+            BoltVersion::V6_2 => 1,
         }
     }
 
@@ -228,6 +235,7 @@ impl BoltVersion {
             BoltVersion::V5_8 => &NONE,
             BoltVersion::V6_0 => &NONE,
             BoltVersion::V6_1 => &NONE,
+            BoltVersion::V6_2 => &NONE,
         }
     }
 
@@ -377,8 +385,8 @@ impl BoltVersion {
             BoltVersion::V5_7 => "Neo4j/5.26.0",
             BoltVersion::V5_8 => "Neo4j/5.26.0",
             BoltVersion::V6_0 => "Neo4j/2025.10.0",
-            // TODO: update once Bolt 6.1 has been released server-side
-            BoltVersion::V6_1 => "Neo4j/2026.06.0",
+            BoltVersion::V6_1 => "Neo4j/2026.09.0",
+            BoltVersion::V6_2 => "Neo4j/2026.12.0",
         }
     }
 }
@@ -586,7 +594,8 @@ mod tests {
             BoltVersion::V5_7,
             BoltVersion::V5_8,
             BoltVersion::V6_0,
-            BoltVersion::V6_1
+            BoltVersion::V6_1,
+            BoltVersion::V6_2
         )]
         version: BoltVersion,
         #[values(
@@ -750,6 +759,13 @@ mod tests {
     })]
     #[case::v6_1(HelloAutoResponseCase{
         version: BoltVersion::V6_1,
+        number_fields: 4,
+        has_connection_id: true,
+        has_protocol_version: true,
+        has_ssr_hint: true,
+    })]
+    #[case::v6_2(HelloAutoResponseCase{
+        version: BoltVersion::V6_2,
         number_fields: 4,
         has_connection_id: true,
         has_protocol_version: true,

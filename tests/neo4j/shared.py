@@ -177,6 +177,8 @@ class ServerInfo:
         if self.edition == "aura":
             return 6, 0
         version = self.parsed_version()
+        if version >= (2026, 12):
+            return 6, 2
         if version >= (2026, 7):
             return 6, 1
         if version >= (2025, 10):
