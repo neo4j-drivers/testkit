@@ -9,7 +9,6 @@ from dataclasses import (
 )
 
 from pytest_httpserver import RequestMatcher
-from werkzeug import Response
 
 from ..http_types import (
     HttpType,
@@ -20,14 +19,17 @@ from ._base import (
     AutoRespond,
     CountersMap,
     CustomAuthToken,
-    HttpEndpoint,
     is_str_dict,
     MaybeNull,
     Notification,
     Plan,
     Profile,
-    serialize_any,
     url_encode,
+)
+from ._result import (
+    build_result_parts,
+    HttpResultEndpoint,
+    ResultParts,
 )
 
 if t.TYPE_CHECKING:
@@ -39,7 +41,7 @@ if t.TYPE_CHECKING:
     from ._base import TOptionalValue
 
 
-class HttpQueryEndpoint(HttpEndpoint):
+class HttpQueryEndpoint(HttpResultEndpoint):
     @dataclass
     class RequestData:
         db: str | re.Pattern[str]
@@ -317,78 +319,16 @@ class HttpQueryEndpoint(HttpEndpoint):
             headers=self._auth_to_header(self._req.auth),
         )
 
-    def _handler(self) -> t.Callable[[Request], Response]:
-        def handler(req: Request) -> Response:
-            version = self._response_version(
-                self._protocol_version, self._jsonl, req.headers
-            )
-            body: dict[str, t.Any] = {}
-
-            data: dict[str, t.Any] = {}
-            if self._res.fields is not None:
-                data["fields"] = self._res.fields
-            if self._res.records is not None:
-                data["values"] = tuple(
-                    tuple(
-                        value.serialize(version)
-                        for value in record
-                    )
-                    for record in self._res.records
-                )
-            if data:
-                body["data"] = data
-
-            if self._res.bookmarks is not None:
-                body["bookmarks"] = self._res.bookmarks
-
-            counters = self._res._get_counters(req)
-            if counters is not None:
-                body["counters"] = counters
-
-            if self._res.result_available_after is not None:
-                body["resultAvailableAfter"] = self._res.result_available_after
-            if self._res.result_consumed_after is not None:
-                body["resultConsumedAfter"] = self._res.result_consumed_after
-
-            if self._res.query_type is not None:
-                body["queryType"] = self._res.query_type
-
-            if self._res.plan is not None:
-                body["queryPlan"] = self._res.plan.json_dict(
-                    version
-                )
-
-            if self._res.profile is not None:
-                body["profiledQueryPlan"] = self._res.profile.json_dict(
-                    version
-                )
-
-            if self._res.notifications is not None:
-                body["notifications"] = [
-                    notification.json_dict()
-                    for notification in self._res.notifications
-                ]
-
-            if self._res.errors is not None:
-                body["errors"] = [
-                    {
-                        k: serialize_any(v, version)
-                        for k, v in error.items()
-                    }
-                    for error in self._res.errors
-                ]
-
-            if self._res.status_code is None:
-                status_code = 400 if self._res.errors else 202
-            else:
-                status_code = self._res.status_code
-
-            return self._respond(
-                body,
-                status_code,
-                version,
-                self._jsonl,
-                self._res.hold_after_first_record,
-            )
-
-        return handler
+    def _result_parts(
+        self, req: Request, version: ProtocolVersion
+    ) -> ResultParts:
+        summary = {}
+        if self._res.bookmarks is not None:
+            summary["bookmarks"] = self._res.bookmarks
+        return build_result_parts(
+            self._res,
+            req,
+            version,
+            summary,
+            self._res.hold_after_first_record,
+        )

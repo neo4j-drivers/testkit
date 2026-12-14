@@ -3,8 +3,6 @@ from __future__ import annotations
 import abc
 import base64
 import dataclasses
-import json
-import threading
 import typing as t
 import urllib.parse
 
@@ -16,8 +14,6 @@ from pytest_httpserver.httpserver import (
 from werkzeug import Response
 from werkzeug.datastructures import MIMEAccept
 from werkzeug.http import parse_accept_header
-
-from nutkit.backend.backend import DEFAULT_TIMEOUT
 
 from ..http_types import (
     HttpType,
@@ -353,84 +349,11 @@ class HttpEndpoint(abc.ABC):
             raise ValueError("The request accepts no typed JSONL version")
         return version
 
-    @classmethod
-    def _respond(
-        cls,
-        body: dict[str, t.Any],
-        status_code: int,
-        protocol_version: ProtocolVersion,
-        jsonl: bool,
-        hold_after_first_record: threading.Event | None = None,
-    ) -> Response:
-        if not jsonl or status_code in {401, 406}:
-            return Response(
-                json.dumps(body),
-                status=status_code,
-                headers=cls._version_as_header(protocol_version),
-            )
-        headers = cls._version_as_header(protocol_version, jsonl=True)
-        if status_code >= 300:
-            error = {"$event": "Error", "_body": body.get("errors", [])}
-            return Response(
-                json.dumps(error), status=status_code, headers=headers
-            )
-        events = _jsonl_events(body)
-        return Response(
-            _jsonl_lines(events, hold_after_first_record),
-            status=status_code,
-            headers=headers,
-        )
-
 
 def _media_type(protocol_version: ProtocolVersion) -> str:
     if protocol_version == ProtocolVersion.V1_0:
         return "application/vnd.neo4j.query"
     return f"application/vnd.neo4j.query.v{protocol_version.value}"
-
-
-def _jsonl_events(body: dict[str, t.Any]) -> t.Iterator[dict[str, t.Any]]:
-    """
-    Split a buffered response body into the events of a JSONL stream.
-
-    A body carrying ``errors`` ends with an Error event and no Summary, as a
-    server does when a query fails after its stream has started.
-    """
-    rest = dict(body)
-    data = rest.pop("data", {})
-    errors = rest.pop("errors", None)
-    header = {"fields": data["fields"]} if "fields" in data else {}
-    yield {"$event": "Header", "_body": header}
-    for values in data.get("values", ()):
-        yield {"$event": "Record", "_body": list(values)}
-    if errors:
-        yield {"$event": "Error", "_body": errors}
-        return
-    yield {"$event": "Summary", "_body": rest}
-
-
-def _jsonl_lines(
-    events: t.Iterable[dict[str, t.Any]], hold: threading.Event | None
-) -> t.Iterator[str]:
-    """
-    Write the events as JSONL, sending each line as it is produced.
-
-    With ``hold``, wait after the first Record until it is set, and end the
-    stream there if it isn't set within ``_HOLD_TIMEOUT_SECONDS``.
-    """
-    indent = ""
-    for event in events:
-        yield f"{indent}{json.dumps(event)}\n"
-        indent = " "
-        if hold is not None and event["$event"] == "Record":
-            released = hold.wait(_HOLD_TIMEOUT_SECONDS)
-            hold = None
-            if not released:
-                return
-
-
-_HOLD_TIMEOUT_SECONDS = (
-    None if DEFAULT_TIMEOUT is None else DEFAULT_TIMEOUT + 1
-)
 
 
 class HttpEndpointStateful(HttpEndpoint, abc.ABC):
