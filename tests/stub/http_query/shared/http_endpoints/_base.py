@@ -355,7 +355,6 @@ class HttpEndpoint(abc.ABC):
         status_code: int,
         protocol_version: ProtocolVersion,
         jsonl: bool,
-        ends_early: bool = False,
         hold_after_first_record: threading.Event | None = None,
     ) -> Response:
         if not jsonl or status_code in {401, 406}:
@@ -370,7 +369,7 @@ class HttpEndpoint(abc.ABC):
             return Response(
                 json.dumps(error), status=status_code, headers=headers
             )
-        events = _jsonl_events(body, ends_early)
+        events = _jsonl_events(body)
         return Response(
             _jsonl_lines(events, hold_after_first_record),
             status=status_code,
@@ -384,15 +383,12 @@ def _media_type(protocol_version: ProtocolVersion) -> str:
     return f"application/vnd.neo4j.query.v{protocol_version.value}"
 
 
-def _jsonl_events(
-    body: dict[str, t.Any], ends_early: bool
-) -> t.Iterator[dict[str, t.Any]]:
+def _jsonl_events(body: dict[str, t.Any]) -> t.Iterator[dict[str, t.Any]]:
     """
     Split a buffered response body into the events of a JSONL stream.
 
     A body carrying ``errors`` ends with an Error event and no Summary, as a
     server does when a query fails after its stream has started.
-    ``ends_early`` stops after the records, as a stream that is cut off does.
     """
     rest = dict(body)
     data = rest.pop("data", {})
@@ -401,8 +397,6 @@ def _jsonl_events(
     yield {"$event": "Header", "_body": header}
     for values in data.get("values", ()):
         yield {"$event": "Record", "_body": list(values)}
-    if ends_early:
-        return
     if errors:
         yield {"$event": "Error", "_body": errors}
         return

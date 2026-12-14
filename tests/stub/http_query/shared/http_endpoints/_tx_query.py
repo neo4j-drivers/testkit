@@ -118,8 +118,6 @@ class HttpTxQueryEndpoint(HttpEndpoint):
         notifications: list[Notification] | None = None
         errors: list[dict[str, object]] | None = None
         status_code: int | None = None
-        # Only for JSONL: end the stream after the records, with no Summary
-        ends_early: bool = False
 
         @dataclass
         class Tx:
@@ -369,7 +367,6 @@ class HttpTxQueryEndpoint(HttpEndpoint):
                 status_code,
                 version,
                 self._jsonl,
-                self._res.ends_early,
             )
 
         return handler

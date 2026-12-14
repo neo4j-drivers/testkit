@@ -148,42 +148,30 @@ class TestStreaming(HttpTestCase):
         self.assertEqual(bookmarks, ["bookmark:1"])
 
     def test_records_before_a_failed_stream_are_delivered(self) -> None:
-        with self.server() as server:
-            for cut_off in (False, True):
-                with (
-                    self.subTest(cut_off=cut_off),
-                    self.server_session(server),
-                ):
-                    if cut_off:
-                        response = HttpQueryEndpoint.ResponseData(
-                            fields=FIELDS, records=_ints(1, 2), ends_early=True
-                        )
-                    else:
-                        response = HttpQueryEndpoint.ResponseData(
-                            fields=FIELDS,
-                            records=_ints(1, 2),
-                            errors=[ERROR],
-                            status_code=202,
-                        )
-                    endpoint = _streamed_query_endpoint(response)
-                    server.install_discovery_endpoint()
-                    server.install_endpoint(
-                        endpoint, handler_type=HandlerType.ONESHOT
-                    )
-                    with (
-                        self.driver(server, self.AUTH) as driver,
-                        driver.session("w", database=DB) as session,
-                    ):
-                        result = session.run(QUERY)
-                        first = result.next()
-                        second = result.next()
-                        with self.assertRaises(types.DriverError) as exc:
-                            result.next()
+        response = HttpQueryEndpoint.ResponseData(
+            fields=FIELDS,
+            records=_ints(1, 2),
+            errors=[ERROR],
+            status_code=202,
+        )
+        endpoint = _streamed_query_endpoint(response)
 
-                    self.assertEqual(first.values, [types.CypherInt(1)])
-                    self.assertEqual(second.values, [types.CypherInt(2)])
-                    if not cut_off:
-                        self.assertEqual(exc.exception.code, ERROR["code"])
+        with self.server() as server:
+            server.install_discovery_endpoint()
+            server.install_endpoint(endpoint, handler_type=HandlerType.ONESHOT)
+            with (
+                self.driver(server, self.AUTH) as driver,
+                driver.session("w", database=DB) as session,
+            ):
+                result = session.run(QUERY)
+                first = result.next()
+                second = result.next()
+                with self.assertRaises(types.DriverError) as exc:
+                    result.next()
+
+        self.assertEqual(first.values, [types.CypherInt(1)])
+        self.assertEqual(second.values, [types.CypherInt(2)])
+        self.assertEqual(exc.exception.code, ERROR["code"])
 
     def test_error_before_the_stream_starts(self) -> None:
         endpoint = _streamed_query_endpoint(

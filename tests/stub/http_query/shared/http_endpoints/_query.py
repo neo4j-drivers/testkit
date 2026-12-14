@@ -155,8 +155,6 @@ class HttpQueryEndpoint(HttpEndpoint):
         notifications: list[Notification] | None = None
         errors: list[dict[str, object]] | None = None
         status_code: int | None = None
-        # Only for JSONL: end the stream after the records, with no Summary
-        ends_early: bool = False
         # Only for JSONL: send the rest of the stream once this is set
         hold_after_first_record: threading.Event | None = None
 
@@ -390,7 +388,6 @@ class HttpQueryEndpoint(HttpEndpoint):
                 status_code,
                 version,
                 self._jsonl,
-                self._res.ends_early,
                 self._res.hold_after_first_record,
             )
 
