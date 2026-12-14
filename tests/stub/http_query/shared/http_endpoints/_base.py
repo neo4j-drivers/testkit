@@ -17,6 +17,8 @@ from werkzeug import Response
 from werkzeug.datastructures import MIMEAccept
 from werkzeug.http import parse_accept_header
 
+from nutkit.backend.backend import DEFAULT_TIMEOUT
+
 from ..http_types import (
     HttpType,
     ProtocolVersion,
@@ -294,12 +296,15 @@ class HttpEndpoint(abc.ABC):
         content_type = headers.get("Content-Type")
         if content_type is None:
             return False
-        if protocol_version == ProtocolVersion.V1_0:
-            return content_type in {
-                "application/vnd.neo4j.query",
-                "application/vnd.neo4j.query.v1.0",
-            }
-        return content_type == _media_type(protocol_version)
+        if (
+            protocol_version == ProtocolVersion.V1_0
+            and content_type == "application/vnd.neo4j.query"
+        ):
+            return True
+        return (
+            content_type
+            == f"application/vnd.neo4j.query.v{protocol_version.value}"
+        )
 
     @classmethod
     def _version_as_header(
@@ -423,7 +428,9 @@ def _jsonl_lines(
                 return
 
 
-_HOLD_TIMEOUT_SECONDS = 5
+_HOLD_TIMEOUT_SECONDS = (
+    None if DEFAULT_TIMEOUT is None else DEFAULT_TIMEOUT + 1
+)
 
 
 class HttpEndpointStateful(HttpEndpoint, abc.ABC):

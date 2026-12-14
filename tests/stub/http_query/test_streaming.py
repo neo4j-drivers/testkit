@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import threading
+import typing as t
 
 from nutkit import protocol as types
 from tests.stub.http_query.shared import (
@@ -37,10 +38,11 @@ def _cypher_ints(*values: int) -> list[list[types.CypherInt]]:
 
 def _streamed_query_endpoint(
     response: HttpQueryEndpoint.ResponseData,
+    **request_options: t.Any,
 ) -> HttpQueryEndpoint:
     return HttpQueryEndpoint(
         HttpQueryEndpoint.RequestData(
-            db=DB, auth=HttpTestCase.AUTH, query=QUERY
+            db=DB, auth=HttpTestCase.AUTH, query=QUERY, **request_options
         ),
         response,
         protocol_version=ProtocolVersion.V1_1,
@@ -76,7 +78,7 @@ class TestStreaming(HttpTestCase):
                     ):
                         result = session.run(QUERY)
                         keys = result.keys()
-                        records = result.list()
+                        records = list(result)
                         bookmarks = session.last_bookmarks()
 
                     self.assertEqual(keys, FIELDS)
@@ -88,6 +90,7 @@ class TestStreaming(HttpTestCase):
 
     def test_records_reach_the_caller_before_the_stream_ends(self) -> None:
         release = threading.Event()
+        self.addCleanup(release.set)
         endpoint = _streamed_query_endpoint(
             HttpQueryEndpoint.ResponseData(
                 fields=FIELDS,
@@ -106,7 +109,7 @@ class TestStreaming(HttpTestCase):
                 result = session.run(QUERY)
                 first = result.next()
                 release.set()
-                rest = result.list()
+                rest = list(result)
 
         self.assertEqual(first.values, [types.CypherInt(1)])
         self.assertEqual(
@@ -126,7 +129,8 @@ class TestStreaming(HttpTestCase):
                 counters=CountersMap(nodes_created=3),
                 query_type="rw",
                 notifications=[notification],
-            )
+            ),
+            include_counters=True,
         )
 
         with self.server() as server:
@@ -221,11 +225,11 @@ class TestStreaming(HttpTestCase):
                         tx = session.begin_transaction()
                         result1 = tx.run(QUERY)
                         if read_first_before_second_run:
-                            records1 = result1.list()
-                            records2 = tx.run(query2).list()
+                            records1 = list(result1)
+                            records2 = list(tx.run(query2))
                         else:
-                            records2 = tx.run(query2).list()
-                            records1 = result1.list()
+                            records2 = list(tx.run(query2))
+                            records1 = list(result1)
                         tx.commit()
                         bookmarks = session.last_bookmarks()
 
