@@ -177,7 +177,7 @@ class TestStreaming(HttpTestCase):
         self.assertEqual(second.values, [types.CypherInt(2)])
         self.assertEqual(exc.exception.code, ERROR["code"])
 
-    def test_error_before_the_stream_starts(self) -> None:
+    def test_jsonl_error_before_the_stream_starts(self) -> None:
         endpoint = _streamed_query_endpoint(
             HttpQueryEndpoint.ResponseData(errors=[ERROR], status_code=400)
         )
@@ -194,6 +194,31 @@ class TestStreaming(HttpTestCase):
                     result.keys()
 
         self.assertEqual(exc.exception.code, ERROR["code"])
+
+    def test_plain_json_error_before_the_stream_starts(self) -> None:
+        error: dict[str, object] = {
+            "code": "Neo.ClientError.Security.Unauthorized",
+            "message": "Invalid credential.",
+        }
+        endpoint = HttpQueryEndpoint(
+            HttpQueryEndpoint.RequestData(
+                db=DB, auth=HttpTestCase.AUTH, query=QUERY
+            ),
+            HttpQueryEndpoint.ResponseData(errors=[error], status_code=401),
+        )
+
+        with self.server() as server:
+            server.install_discovery_endpoint()
+            server.install_endpoint(endpoint, handler_type=HandlerType.ONESHOT)
+            with (
+                self.driver(server, self.AUTH) as driver,
+                driver.session("w", database=DB) as session,
+            ):
+                with self.assertRaises(types.DriverError) as exc:
+                    result = session.run(QUERY)
+                    result.keys()
+
+        self.assertEqual(exc.exception.code, error["code"])
 
     def test_transaction_results(self) -> None:
         query2 = "RETURN 4 AS n"
