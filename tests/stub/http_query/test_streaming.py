@@ -296,9 +296,13 @@ class TestStreaming(HttpTestCase):
                 first = result.next()
                 with self.assertRaises(types.DriverError) as fetch_exc:
                     result.next()
-                with self.assertRaises(types.DriverError):
+                with self.assertRaises(types.DriverError) as run_exc:
                     tx.run("RETURN 1 AS n")
+                with self.assertRaises(types.DriverError) as commit_exc:
+                    tx.commit()
                 tx.close()
 
         self.assertEqual(first.values, [types.CypherInt(1)])
         self.assertEqual(fetch_exc.exception.code, ERROR["code"])
+        self.assertEqual(run_exc.exception.code, ERROR["code"])
+        self.assertEqual(commit_exc.exception.code, ERROR["code"])
