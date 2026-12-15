@@ -2,14 +2,11 @@ from contextlib import contextmanager
 
 import nutkit.protocol as types
 from nutkit.frontend import Driver
-from tests.shared import (
-    get_driver_name,
-    TestkitTestCase,
-)
 from tests.stub.shared import StubServer
+from tests.stub.tx_lifetime.base import TxLifetimeBase
 
 
-class TestTxLifetime(TestkitTestCase):
+class TestTxLifetime(TxLifetimeBase):
     def setUp(self):
         super().setUp()
         self._server = StubServer(9000)
@@ -33,34 +30,6 @@ class TestTxLifetime(TestkitTestCase):
         finally:
             session.close()
             driver.close()
-
-    def _asserts_tx_closed_error(self, exc):
-        driver = get_driver_name()
-        assert isinstance(exc, types.DriverError)
-        if driver in ["python"]:
-            self.assertEqual(exc.errorType,
-                             "<class 'neo4j.exceptions.TransactionError'>")
-            self.assertIn("closed", exc.msg.lower())
-        elif driver in ["javascript", "go", "dotnet"]:
-            self.assertIn("transaction", exc.msg.lower())
-        elif driver in ["java"]:
-            self.assertEqual(exc.errorType,
-                             "org.neo4j.driver.exceptions.ClientException")
-        elif driver in ["ruby"]:
-            self.assertEqual(exc.errorType,
-                             "Neo4j::Driver::Exceptions::ClientException")
-        else:
-            self.fail("no error mapping is defined for %s driver" % driver)
-
-    def _asserts_tx_managed_error(self, exc):
-        driver = get_driver_name()
-        if driver in ["python"]:
-            self.assertEqual(exc.errorType, "<class 'AttributeError'>")
-            self.assertIn("managed", exc.msg.lower())
-        elif driver in ["go"]:
-            self.assertIn("retryable transaction", exc.msg.lower())
-        else:
-            self.fail("no error mapping is defined for %s driver" % driver)
 
     def _test_unmanaged_tx(self, first_action, second_action):
         exc = None
@@ -89,7 +58,7 @@ class TestTxLifetime(TestkitTestCase):
             int(first_action == "commit")
         )
         if exc is not None:
-            self._asserts_tx_closed_error(exc.exception)
+            self.assert_is_tx_closed_error(exc.exception)
 
     def test_unmanaged_tx_raises_tx_closed_exec(self):
         for first_action in ("commit", "rollback", "close"):

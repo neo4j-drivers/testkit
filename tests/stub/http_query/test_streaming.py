@@ -18,6 +18,7 @@ from tests.stub.http_query.shared.http_endpoints import (
 )
 from tests.stub.http_query.shared.http_server import HandlerType
 from tests.stub.http_query.shared.http_types import ProtocolVersion
+from tests.stub.tx_lifetime.base import TxLifetimeBase
 
 DB = "neo4j"
 QUERY = "UNWIND range(1, 3) AS n RETURN n"
@@ -51,7 +52,7 @@ def _streamed_query_endpoint(
     )
 
 
-class TestStreaming(HttpTestCase):
+class TestStreaming(HttpTestCase, TxLifetimeBase):
     required_features = (types.Feature.HTTP_QUERY_API_JSONL,)
 
     def test_auto_commit_result(self) -> None:
@@ -304,5 +305,7 @@ class TestStreaming(HttpTestCase):
 
         self.assertEqual(first.values, [types.CypherInt(1)])
         self.assertEqual(fetch_exc.exception.code, ERROR["code"])
+        self.assert_is_tx_terminated_error(run_exc.exception)
         self.assertEqual(run_exc.exception.code, ERROR["code"])
+        self.assert_is_tx_terminated_error(commit_exc.exception)
         self.assertEqual(commit_exc.exception.code, ERROR["code"])
