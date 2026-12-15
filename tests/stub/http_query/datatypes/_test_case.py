@@ -4,6 +4,7 @@ import typing as t
 
 from tests.stub.http_query.shared import HttpTestCase
 from tests.stub.http_query.shared.http_endpoints import HttpQueryEndpoint
+from tests.stub.http_query.shared.http_types import ProtocolVersion
 
 if t.TYPE_CHECKING:
     from tests.stub.http_query.shared import http_types
@@ -19,6 +20,7 @@ class HttpDataTypeTestCase(HttpTestCase):
         *,
         http_value_out: http_types.HttpType | None = None,
         cypher_value_out: t.Any = None,
+        protocol_version: ProtocolVersion = ProtocolVersion.V1_0,
     ) -> None:
         if http_value_out is None:
             http_value_out = http_value
@@ -41,6 +43,7 @@ class HttpDataTypeTestCase(HttpTestCase):
                         fields=["x"],
                         records=[[http_value_out]],
                     ),
+                    protocol_version=protocol_version,
                 )
             )
             with driver.session("r", database="neo4j") as session:
@@ -58,6 +61,8 @@ class HttpDataTypeTestCase(HttpTestCase):
         server: HTTPServer,
         cypher_value: t.Any,
         http_value: http_types.HttpType,
+        *,
+        protocol_version: ProtocolVersion = ProtocolVersion.V1_0,
     ) -> None:
         with (
             self.server_session(server),
@@ -75,6 +80,8 @@ class HttpDataTypeTestCase(HttpTestCase):
                         fields=["x"],
                         records=[[http_value]],
                     ),
+                    protocol_version=protocol_version,
+                    request_version=ProtocolVersion.V1_0,
                 )
             )
             with driver.session("r", database="neo4j") as session:

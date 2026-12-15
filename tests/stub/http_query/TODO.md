@@ -64,6 +64,6 @@
   * [ ] Transaction config
     * [ ] meta data
     * [ ] tx timeout
-  * [ ] UUID
+  * [x] UUID
   * [ ] idempotent errors (incl. retries)
 * [ ] HTTPS tests
