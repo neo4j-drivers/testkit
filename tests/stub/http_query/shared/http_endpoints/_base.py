@@ -11,6 +11,9 @@ from pytest_httpserver.httpserver import (
     HandlerType,
     RequestMatcher,
 )
+from werkzeug import Response
+from werkzeug.datastructures import MIMEAccept
+from werkzeug.http import parse_accept_header
 
 from ..http_types import (
     HttpType,
@@ -18,10 +21,7 @@ from ..http_types import (
 )
 
 if t.TYPE_CHECKING:
-    from werkzeug import (
-        Request,
-        Response,
-    )
+    from werkzeug import Request
     from werkzeug.datastructures import Headers
 
     from nutkit import protocol as types
@@ -292,31 +292,68 @@ class HttpEndpoint(abc.ABC):
         content_type = headers.get("Content-Type")
         if content_type is None:
             return False
-        if protocol_version == ProtocolVersion.V1_0:
-            return content_type in {
-                "application/vnd.neo4j.query",
-                "application/vnd.neo4j.query.v1.0",
-            }
-        elif protocol_version == ProtocolVersion.V1_1:
-            return content_type == "application/vnd.neo4j.query.v1.1"
-        else:
-            raise NotImplementedError("TODO")
+        if (
+            protocol_version == ProtocolVersion.V1_0
+            and content_type == "application/vnd.neo4j.query"
+        ):
+            return True
+        return (
+            content_type
+            == f"application/vnd.neo4j.query.v{protocol_version.value}"
+        )
 
     @classmethod
     def _version_as_header(
         cls,
         protocol_version: ProtocolVersion,
+        jsonl: bool = False,
     ) -> dict[str, str]:
-        if protocol_version == ProtocolVersion.V1_0:
-            return {
-                "Content-Type": "application/vnd.neo4j.query",
-            }
-        elif protocol_version == ProtocolVersion.V1_1:
-            return {
-                "Content-Type": "application/vnd.neo4j.query.v1.1",
-            }
-        else:
-            raise NotImplementedError("TODO")
+        media_type = _media_type(protocol_version)
+        if jsonl:
+            media_type += "+jsonl"
+        return {"Content-Type": media_type}
+
+    @classmethod
+    def _jsonl_version(
+        cls,
+        max_version: ProtocolVersion,
+        headers: Headers,
+    ) -> ProtocolVersion | None:
+        """
+        Pick the newest typed JSONL version the request accepts.
+
+        Versions above ``max_version`` are ignored, as are wildcards and
+        media types with ``q=0``. Returns ``None`` if the request accepts none.
+        """
+        accept = parse_accept_header(
+            ", ".join(headers.getlist("Accept")), MIMEAccept
+        )
+        accepted = {value for value, quality in accept if quality > 0}
+        candidates = (v for v in ProtocolVersion if v <= max_version)
+        for version in sorted(candidates, reverse=True):
+            if f"{_media_type(version)}+jsonl" in accepted:
+                return version
+        return None
+
+    @classmethod
+    def _response_version(
+        cls,
+        protocol_version: ProtocolVersion,
+        jsonl: bool,
+        headers: Headers,
+    ) -> ProtocolVersion:
+        if not jsonl:
+            return protocol_version
+        version = cls._jsonl_version(protocol_version, headers)
+        if version is None:
+            raise ValueError("The request accepts no typed JSONL version")
+        return version
+
+
+def _media_type(protocol_version: ProtocolVersion) -> str:
+    if protocol_version == ProtocolVersion.V1_0:
+        return "application/vnd.neo4j.query"
+    return f"application/vnd.neo4j.query.v{protocol_version.value}"
 
 
 class HttpEndpointStateful(HttpEndpoint, abc.ABC):
