@@ -2,7 +2,7 @@
 import socket
 import subprocess
 import sys
-from time import time
+from time import sleep
 
 if __name__ == "__main__":
     address = sys.argv[1]
@@ -41,6 +41,6 @@ if __name__ == "__main__":
             sys.exit(0)
         print("ERROR: Connections to %s:%s are still open: %s"
               % (address, port, active))
-        time.sleep(5)
+        sleep(5)
 
     sys.exit(-1)
